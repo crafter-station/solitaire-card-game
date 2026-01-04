@@ -1,10 +1,13 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect } from "react"
 import GameCard from "./game-card"
 import CardPile from "./card-pile"
+import BevelBox from "./ui/bevel-box"
+import PixelButton from "./ui/pixel-button"
+import StatBox from "./ui/stat-box"
+import VictoryModal from "./ui/victory-modal"
 import type { Card } from "@/lib/types"
 import { initializeDeck, canMoveToTableau, canMoveToFoundation } from "@/lib/game-logic"
 
@@ -21,14 +24,12 @@ interface SolitaireGameProps {
 
 export default function SolitaireGame({ username }: SolitaireGameProps) {
   const [gameState, setGameState] = useState<GameState | null>(null)
-
   const [moves, setMoves] = useState(0)
   const [time, setTime] = useState(0)
   const [isWon, setIsWon] = useState(false)
   const [draggedCard, setDraggedCard] = useState<Card | null>(null)
   const [dragFromPile, setDragFromPile] = useState<string | null>(null)
 
-  // Initialize game state on client side only to avoid hydration mismatch
   useEffect(() => {
     const deck = initializeDeck()
     const stock = deck.slice(0, 24)
@@ -114,27 +115,22 @@ export default function SolitaireGame({ username }: SolitaireGameProps) {
     let cardIndex = -1
 
     if (fromType === "waste") {
-      // Only top card from waste
       cardIndex = 0
       cardsToMove = [newState.waste[0]]
       newState.waste.splice(0, 1)
     } else if (fromType === "tableau") {
       const tableauIdx = Number.parseInt(fromIdx)
-      // Find card index in tableau
       cardIndex = newState.tableau[tableauIdx].findIndex(
         (c) => c.suit === card.suit && c.rank === card.rank && c.faceUp === card.faceUp,
       )
       if (cardIndex === -1) return false
 
-      // Move card and all cards on top of it
       cardsToMove = newState.tableau[tableauIdx].splice(cardIndex)
     } else {
       return false
     }
 
-    // Add to destination
     if (toType === "foundation") {
-      // Foundations only accept single cards
       if (cardsToMove.length !== 1) return false
 
       const foundIdx = Number.parseInt(toIdx)
@@ -144,7 +140,6 @@ export default function SolitaireGame({ username }: SolitaireGameProps) {
       newState.foundations[foundIdx].push(cardsToMove[0])
     } else if (toType === "tableau") {
       const tableauIdx = Number.parseInt(toIdx)
-      // Check if first card can be moved to tableau
       if (!canMoveToTableau(cardsToMove[0], newState.tableau[tableauIdx])) {
         return false
       }
@@ -153,7 +148,6 @@ export default function SolitaireGame({ username }: SolitaireGameProps) {
       return false
     }
 
-    // Flip previous card if needed
     if (fromType === "tableau") {
       const tableauIdx = Number.parseInt(fromIdx)
       if (newState.tableau[tableauIdx].length > 0) {
@@ -239,14 +233,7 @@ export default function SolitaireGame({ username }: SolitaireGameProps) {
 
   return (
     <div className="w-full max-w-6xl">
-      <div
-        className="flex justify-between items-center mb-6 text-foreground bg-primary p-6"
-        style={{
-          border: "6px solid #00ff41",
-          boxShadow:
-            "inset -6px -6px 0 rgba(0, 0, 0, 0.5), inset 6px 6px 0 rgba(255, 255, 255, 0.3), 0 10px 0 rgba(0, 0, 0, 0.5)",
-        }}
-      >
+      <BevelBox className="flex justify-between items-center mb-6 text-foreground bg-primary p-6" borderWidth={6} shadowDepth={6}>
         <div>
           <h1
             className="text-pixel-xl text-foreground"
@@ -259,173 +246,81 @@ export default function SolitaireGame({ username }: SolitaireGameProps) {
           <p className="text-pixel text-primary-foreground text-xs mt-1">PLAYER: {username.toUpperCase()}</p>
         </div>
         <div className="flex gap-6 text-center">
-          <div
-            className="bg-secondary p-4 min-w-[120px]"
-            style={{
-              border: "4px solid #00ff41",
-              boxShadow:
-                "inset -4px -4px 0 rgba(0, 0, 0, 0.4), inset 4px 4px 0 rgba(255, 255, 255, 0.2), 0 6px 0 rgba(0, 0, 0, 0.5)",
-            }}
-          >
-            <p className="text-pixel text-xs text-secondary-foreground mb-2">TIME</p>
-            <p className="text-pixel-lg text-secondary-foreground font-bold">{formatTime(time)}</p>
-          </div>
-          <div
-            className="bg-accent p-4 min-w-[120px]"
-            style={{
-              border: "4px solid #00ff41",
-              boxShadow:
-                "inset -4px -4px 0 rgba(0, 0, 0, 0.4), inset 4px 4px 0 rgba(255, 255, 255, 0.2), 0 6px 0 rgba(0, 0, 0, 0.5)",
-            }}
-          >
-            <p className="text-pixel text-xs text-accent-foreground mb-2">MOVES</p>
-            <p className="text-pixel-lg text-accent-foreground font-bold">{moves}</p>
-          </div>
-          <button
-            onClick={reset}
-            className="px-6 py-3 bg-primary text-foreground font-pixel hover:bg-secondary transition-all"
-            style={{
-              border: "4px solid #00ff41",
-              boxShadow:
-                "inset -4px -4px 0 rgba(0, 0, 0, 0.5), inset 4px 4px 0 rgba(255, 255, 255, 0.3), 0 6px 0 rgba(0, 0, 0, 0.5)",
-            }}
-          >
+          <StatBox label="TIME" value={formatTime(time)} variant="secondary" />
+          <StatBox label="MOVES" value={moves} variant="accent" />
+          <PixelButton onClick={reset} variant="primary" size="sm">
             NEW GAME
-          </button>
+          </PixelButton>
         </div>
-      </div>
+      </BevelBox>
 
-      {isWon && (
-        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50">
-          <div
-            className="bg-primary text-foreground p-12 text-center relative"
-            style={{
-              border: "8px solid #00ff41",
-              boxShadow:
-                "inset -8px -8px 0 rgba(0, 0, 0, 0.5), inset 8px 8px 0 rgba(255, 255, 255, 0.3), 0 12px 0 rgba(0, 0, 0, 0.5), 0 0 60px rgba(0, 255, 65, 0.8)",
-            }}
-          >
-            {/* Victory Stars */}
-            <div className="flex justify-center gap-4 mb-6">
-              <span className="text-5xl text-accent animate-pulse">★</span>
-              <span className="text-5xl text-secondary animate-pulse" style={{ animationDelay: "0.2s" }}>
-                ★
-              </span>
-              <span className="text-5xl text-accent animate-pulse" style={{ animationDelay: "0.4s" }}>
-                ★
-              </span>
-            </div>
+      {isWon && <VictoryModal moves={moves} time={formatTime(time)} onPlayAgain={reset} />}
 
-            <h2
-              className="text-pixel-xl mb-6 text-primary-foreground"
-              style={{
-                fontSize: "3rem",
-                textShadow: "6px 6px 0 #000, -2px -2px 0 rgba(255, 255, 255, 0.3), 0 0 30px #ffff00",
-              }}
-            >
-              YOU WON!
-            </h2>
-
-            <div
-              className="bg-secondary p-6 mb-8"
-              style={{
-                border: "4px solid #00ff41",
-                boxShadow: "inset -4px -4px 0 rgba(0, 0, 0, 0.4), inset 4px 4px 0 rgba(255, 255, 255, 0.2)",
-              }}
-            >
-              <p className="font-pixel text-lg text-secondary-foreground mb-3">COMPLETED IN {moves} MOVES</p>
-              <p className="font-pixel text-lg text-secondary-foreground">TIME: {formatTime(time)}</p>
-            </div>
-
-            <button
-              onClick={reset}
-              className="px-10 py-5 bg-accent text-accent-foreground font-pixel text-xl hover:bg-primary hover:text-primary-foreground transition-all"
-              style={{
-                border: "6px solid #00ff41",
-                boxShadow:
-                  "inset -6px -6px 0 rgba(0, 0, 0, 0.5), inset 6px 6px 0 rgba(255, 255, 255, 0.3), 0 10px 0 rgba(0, 0, 0, 0.5), 0 0 40px rgba(255, 0, 110, 0.6)",
-              }}
-            >
-              ▶ PLAY AGAIN ◀
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Game Board */}
       <div className="space-y-6">
-        {/* Stock and Foundations Row */}
         <div className="flex gap-4 justify-between">
-          {/* Stock and Waste */}
           <div className="flex gap-4">
-            <button
-              onClick={moveStock}
+            <BevelBox
               className="w-24 h-32 bg-primary hover:bg-secondary transition cursor-pointer flex items-center justify-center text-4xl"
-              style={{
-                border: "4px solid #00ff41",
-                boxShadow:
-                  "inset -4px -4px 0 rgba(0, 0, 0, 0.5), inset 4px 4px 0 rgba(255, 255, 255, 0.3), 0 6px 0 rgba(0, 0, 0, 0.5)",
-              }}
+              borderWidth={4}
+              shadowDepth={4}
             >
-              🂠
-            </button>
+              <button onClick={moveStock} className="w-full h-full flex items-center justify-center">
+                🂠
+              </button>
+            </BevelBox>
 
-            {/* Waste Pile */}
-            <div
+            <BevelBox
               className="w-24 h-32 bg-muted relative transition"
-              style={{
-                border: "4px solid #00ff41",
-                boxShadow: "inset 4px 4px 0 rgba(0, 0, 0, 0.3), 0 4px 0 rgba(0, 0, 0, 0.5)",
-              }}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop("waste", e)}
+              borderWidth={4}
+              borderStyle="dashed"
+              shadowDepth={4}
             >
-              {gameState.waste.length > 0 && (
-                <div
-                  draggable
-                  onDragStart={() => handleDragStart(gameState.waste[0], "waste")}
-                  onDragEnd={handleDragEnd}
-                  className={`absolute inset-0 cursor-grab active:cursor-grabbing transition ${
-                    draggedCard === gameState.waste[0] ? "opacity-50" : ""
-                  }`}
-                >
-                  <GameCard card={gameState.waste[0]} />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Foundations */}
-          <div className="flex gap-4">
-            {gameState.foundations.map((pile, idx) => (
-              <div
-                key={`foundation-${idx}`}
-                onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(`foundation-${idx}`, e)}
-                className={`w-24 h-32 bg-secondary transition ${
-                  draggedCard && !canDropCard(draggedCard, `foundation-${idx}`) ? "opacity-40" : ""
-                }`}
-                style={{
-                  border: pile.length > 0 ? "4px solid #00ff41" : "4px dashed #00ff41",
-                  boxShadow:
-                    pile.length > 0
-                      ? "inset -3px -3px 0 rgba(0, 0, 0, 0.3), inset 3px 3px 0 rgba(255, 255, 255, 0.2), 0 4px 0 rgba(0, 0, 0, 0.5)"
-                      : "inset 4px 4px 0 rgba(0, 0, 0, 0.2), 0 4px 0 rgba(0, 0, 0, 0.5)",
-                }}
-              >
-                {pile.length > 0 ? (
-                  <GameCard card={pile[pile.length - 1]} small />
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <span className="text-foreground text-2xl font-bold opacity-50">A</span>
+              <div onDragOver={handleDragOver} onDrop={(e) => handleDrop("waste", e)} className="w-full h-full">
+                {gameState.waste.length > 0 && (
+                  <div
+                    draggable
+                    onDragStart={() => handleDragStart(gameState.waste[0], "waste")}
+                    onDragEnd={handleDragEnd}
+                    className={`absolute inset-0 cursor-grab active:cursor-grabbing transition ${
+                      draggedCard === gameState.waste[0] ? "opacity-50" : ""
+                    }`}
+                  >
+                    <GameCard card={gameState.waste[0]} />
                   </div>
                 )}
               </div>
+            </BevelBox>
+          </div>
+
+          <div className="flex gap-4">
+            {gameState.foundations.map((pile, idx) => (
+              <BevelBox
+                key={`foundation-${idx}`}
+                className={`w-24 h-32 bg-secondary transition ${
+                  draggedCard && !canDropCard(draggedCard, `foundation-${idx}`) ? "opacity-40" : ""
+                }`}
+                borderWidth={4}
+                borderStyle={pile.length > 0 ? "solid" : "dashed"}
+                shadowDepth={pile.length > 0 ? 3 : 4}
+              >
+                <div
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(`foundation-${idx}`, e)}
+                  className="w-full h-full"
+                >
+                  {pile.length > 0 ? (
+                    <GameCard card={pile[pile.length - 1]} small />
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <span className="text-foreground text-2xl font-bold opacity-50">A</span>
+                    </div>
+                  )}
+                </div>
+              </BevelBox>
             ))}
           </div>
         </div>
 
-        {/* Tableau */}
         <div className="flex gap-4 justify-between">
           {gameState.tableau.map((pile, idx) => (
             <CardPile
